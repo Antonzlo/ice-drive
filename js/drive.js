@@ -1500,6 +1500,7 @@
     }
     var shake = 0, endK = 0, koK = 0, koX = 0, povOut = false, povBtn = document.querySelector('.b3d-pov');
     function phys(dt) {   // один шаг физики (H): управление, среда, силы, курс, движение, торосы, вешки, заезд
+      if (window.__aeroHook) { window.__aeroHook({ s: s, race: race, gates: gates, keys: keys, level: level, rocks: typeof rocks !== 'undefined' ? rocks : null, sf: typeof sf !== 'undefined' ? sf : null, h: typeof h !== 'undefined' ? h : null, T: typeof T !== 'undefined' ? T : null }); }   // автопилот (js/autopilot.js) видит состояние и ставит те же флаги клавиш
       var tg = keys.gas ? 1 : 0, st = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       if (race.st === 'done' || (sf && sf.ko >= 0)) { tg = 0; st = 0; }   // финиш или переворот: управление отпущено
       s.thr += (tg - s.thr) * Math.min(1, dt * P.spool);
