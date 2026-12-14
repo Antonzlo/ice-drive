@@ -1,0 +1,16 @@
+Copyright (c) 2026 Narwall. All rights reserved.
+
+This repository is published for viewing and reference only.
+
+You may view and read the source code and run it locally for personal,
+non-commercial evaluation. You may not copy, modify, distribute, sublicense,
+host, or use this code or any part of it, in source or compiled form, in any
+other project or product, without prior written permission from Narwall.
+
+The "Narwall" name and logo (img/logo-white.png) are trademarks of Narwall
+and are not licensed for any use.
+
+Third-party: js/three.min.js is three.js by the three.js authors, licensed
+under the MIT License (see the header of that file).
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

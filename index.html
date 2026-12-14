@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Narwall Ice Drive</title>
+<style>
+html,body{margin:0}body{font-family:Roboto,system-ui,sans-serif;background:#dde8f3}
+.buy-3d{position:relative;z-index:1;background:linear-gradient(#f3f7fb,#dde8f3)}
+.buy-3d[hidden]{display:none}
+.buy-3d canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:grab}
+.buy-3d canvas:active{cursor:grabbing}
+.b3d-tools{position:absolute;top:10px;right:10px;z-index:2;display:flex;gap:6px}
+.b3d-tools button{min-width:40px;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(18,38,58,.22);font:500 15px/1 Roboto,sans-serif;color:#14416e;cursor:pointer}
+.b3d-tools button[aria-pressed="true"]{background:#1f64a8;color:#fff}
+.b3d-tools button:focus-visible{outline:3px solid #2b7bc6;outline-offset:2px}
+.b3d-tools .b3d-pov{display:grid;place-items:center;padding:0}
+.b3d-pov path{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.drv{position:fixed;inset:0;touch-action:none}
+.drv-hud{position:fixed;left:12px;top:10px;right:64px;z-index:3;display:flex;gap:8px;align-items:center;font:500 15px/1.2 Roboto,sans-serif;color:#12263a}
+/* игровой стиль: тёмное «стекло», крупный жирный курсив, белый с тенью; акценты — янтарь (время, рекорд) и бирюза (действие) */
+.drv-dash{position:fixed;left:50%;bottom:16px;z-index:3;transform:translateX(-50%);min-width:116px;padding:6px 18px 8px;border-radius:16px;background:rgba(8,22,36,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);box-shadow:0 4px 18px rgba(0,0,0,.25);color:#fff;text-align:center;font-family:Roboto,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}
+.drv-time{display:block;font:italic 700 19px/1.2 Roboto,sans-serif;color:#cfe0ef}.drv-time.run{color:#ffcf5a}.drv-time:empty{display:none}
+.drv-spd{display:block;font:500 11px/1 Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#a9c2d8}
+.drv-spd b{display:block;font:italic 700 34px/1.05 Roboto,sans-serif;letter-spacing:0;color:#fff}
+.drv-back{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.94);box-shadow:0 1px 4px rgba(18,38,58,.22);color:#14416e}
+/* кнопки — столбиком под «глазом», как он: круглые пиктограммы; подпись — в aria-label и title */
+.drv .b3d-tools{flex-direction:column}
+.b3d-tools .drv-ic{display:grid;place-items:center;padding:0}
+.drv-ic svg *,.drv-back svg *{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.drv-ic[hidden]{display:none}
+/* меню под шестерёнкой: все настройки списком, подпись — из title кнопки (обновляется вместе с ним) */
+.drv-menu{position:absolute;top:46px;right:0;display:flex;flex-direction:column;gap:2px;min-width:230px;padding:8px;border-radius:16px;background:rgba(8,22,36,.8);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.drv-menu[hidden]{display:none}
+.b3d-tools .drv-menu button{display:flex;align-items:center;gap:12px;width:100%;padding:6px 14px 6px 9px;border-radius:12px;background:transparent;box-shadow:none;color:#fff;text-align:left}
+.b3d-tools .drv-menu button[hidden]{display:none}
+.b3d-tools .drv-menu button::after{content:attr(title);font:500 15px/1.2 Roboto,sans-serif;white-space:nowrap}
+.b3d-tools .drv-menu button:hover{background:rgba(255,255,255,.12)}
+.b3d-tools .drv-menu button[aria-pressed="true"]{background:rgba(31,100,168,.9);color:#fff}
+.drv-modes{display:flex;flex-direction:column;gap:2px;margin-bottom:6px;padding:4px;border:1px solid rgba(255,207,90,.5);border-radius:14px}
+.drv-modes::before{content:"Режим";padding:4px 10px 3px;font:italic 700 11px/1 Roboto,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffcf5a}
+.b3d-tools .drv-modes button[aria-pressed="true"]{background:#ffcf5a;color:#3a2400}   /* режим — янтарём, остальные переключатели — синим */
+.b3d-tools .drv-menu button:disabled{opacity:.4;background:transparent;cursor:default}
+.b3d-tools .drv-gear[aria-expanded="true"]{background:#1f64a8;color:#fff}
+.drv-snd .x,.drv-snd[aria-pressed="true"] .x{display:none}.drv-snd[aria-pressed="false"] .x{display:inline}.drv-snd[aria-pressed="false"] .w{display:none}
+.drv-fs .o,.drv-fs[aria-pressed="true"] .i{display:none}.drv-fs[aria-pressed="true"] .o{display:inline}
+.drv-lv[data-l] .b1,.drv-lv[data-l="2"] .b2,.drv-lv[data-l="3"] .b2,.drv-lv[data-l="3"] .b3{fill:currentColor}
+/* компас: куда до следующих ворот, когда они далеко или не впереди */
+.drv-cmp{position:fixed;left:50%;bottom:104px;z-index:3;transform:translateX(-50%);display:grid;justify-items:center;gap:1px;color:#ffcf5a;font:italic 700 15px/1 Roboto,sans-serif;text-shadow:0 1px 3px rgba(8,22,36,.7);pointer-events:none}
+.drv-cmp[hidden]{display:none}.drv-cmp svg{filter:drop-shadow(0 1px 3px rgba(8,22,36,.6))}.drv-cmp path{fill:currentColor;stroke:rgba(8,22,36,.55);stroke-width:1;stroke-linejoin:round}
+.drv-msg{position:fixed;left:50%;top:24%;z-index:3;transform:translateX(-50%);width:max-content;max-width:calc(100% - 132px);margin:0;font:italic 700 30px/1.15 Roboto,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;text-align:center;text-shadow:0 2px 0 rgba(8,22,36,.45),0 0 18px rgba(8,40,70,.55);pointer-events:none}
+.drv-msg.pen{color:#ff7a52}
+.drv-msg.cd{top:30%;font-size:96px;letter-spacing:0}
+.drv-msg .d{display:inline-block;margin-top:2px;font-size:24px}
+.drv-msg .good{color:#5ce08a}.drv-msg .bad{color:#ff7a52}
+.drv-msg:empty{display:none}
+.drv-pop{animation:drv-pop .35s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes drv-pop{from{opacity:0;transform:translateX(-50%) scale(.7)}to{opacity:1;transform:translateX(-50%) scale(1)}}
+/* финишная плашка — внизу, на месте спидометра: в центре кадра облетаемая лодка */
+.drv-end{position:fixed;left:50%;bottom:16px;z-index:4;transform:translateX(-50%);min-width:250px;max-width:calc(100% - 40px);padding:20px 30px 22px;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:rgba(8,22,36,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 10px 40px rgba(0,0,0,.35);color:#fff;text-align:center;font-family:Roboto,sans-serif}
+.drv-end[hidden],.drv-end p[hidden]{display:none}   /* p[hidden] сильнее .drv-end .rec{display:inline-block} — иначе плашка «рекорд» видна всегда */
+.drv-end.drv-pop{animation-name:drv-pop2}
+@keyframes drv-pop2{from{opacity:0;transform:translateX(-50%) translateY(30px)}to{opacity:1;transform:translateX(-50%)}}
+body:has(.drv-end:not([hidden])) .drv-dash{visibility:hidden}
+.drv-end p{margin:0}
+.drv-end .h{font:italic 700 18px/1 Roboto,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#a9c2d8}
+.drv-end .big{margin:6px 0 2px;color:#fff;font:italic 700 58px/1 Roboto,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 3px 0 rgba(0,0,0,.3)}
+.drv-end .sub{font:500 14px/1.4 Roboto,sans-serif;color:#cfe0ef}
+.drv-end .rec{display:inline-block;margin-top:10px;padding:6px 14px;border-radius:999px;background:linear-gradient(#ffd66b,#f5a623);font:italic 700 15px/1 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#3a2400}
+.drv-end .best{margin-top:8px;font:500 15px/1.3 Roboto,sans-serif;color:#ffcf5a}
+.drv-end .again,.drv-board .again{display:block;margin:16px auto 0;padding:11px 26px;border:0;border-radius:999px;background:#19c6b4;box-shadow:0 3px 0 #0e8f82;font:italic 700 16px/1 Roboto,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;cursor:pointer}
+.drv-end button:focus-visible,.drv-end input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* таблица лидеров на финишной плашке; плашка не выше экрана */
+.drv-end{max-height:calc(100% - 32px);overflow:auto}
+:is(.drv-end,.drv-board) .lb-h{margin-top:14px;font:italic 700 13px/1 Roboto,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9c2d8}
+:is(.drv-end,.drv-board) .drv-top{width:250px;max-width:100%;margin:6px auto 0;padding:0;list-style:none;counter-reset:drvtop;text-align:left;font:500 14px/1.5 Roboto,sans-serif;color:#e4eef7}
+:is(.drv-end,.drv-board) .drv-top li{display:flex;gap:8px}:is(.drv-end,.drv-board) .drv-top li::before{counter-increment:drvtop;content:counter(drvtop) ".";width:1.6em;color:#a9c2d8;text-align:right}
+:is(.drv-end,.drv-board) .drv-top .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}:is(.drv-end,.drv-board) .drv-top .t{font-variant-numeric:tabular-nums}
+:is(.drv-end,.drv-board) .drv-top li.me{color:#ffcf5a;font-weight:700}:is(.drv-end,.drv-board) .drv-top:empty::after{content:"пока пусто — будьте первым";color:#a9c2d8}
+:is(.drv-end,.drv-board) .lb-f{display:flex;gap:6px;justify-content:center;margin-top:10px}:is(.drv-end,.drv-board) .lb-f[hidden]{display:none}
+:is(.drv-end,.drv-board) .lb-f input{width:150px;min-width:0;padding:8px 14px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(255,255,255,.1);color:#fff;font:500 15px/1.2 Roboto,sans-serif}
+:is(.drv-end,.drv-board) .lb-f input::placeholder{color:#a9c2d8}
+:is(.drv-end,.drv-board) .lb-f button{padding:8px 16px;border:0;border-radius:999px;background:#ffcf5a;color:#3a2400;font:italic 700 14px/1.2 Roboto,sans-serif;cursor:pointer}
+:is(.drv-end,.drv-board) .lb-f button:disabled{opacity:.6;cursor:default}
+:is(.drv-end,.drv-board) .lb-e{margin-top:6px;font:500 13px/1.3 Roboto,sans-serif;color:#ff9a7a}
+.drv-end .drv-top,.drv-board .drv-top{padding-left:0}
+.drv-ko{position:fixed;left:50%;top:45%;z-index:3;opacity:0;transform:translate(-50%,-50%);pointer-events:none;font:900 clamp(48px,12vw,120px)/1 Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#e8352b;text-shadow:0 0 2px #000,0 4px 0 #000;white-space:nowrap;will-change:opacity}   /* сафари: попался медведю */
+.drv-end.saf :is(.lb-h,.drv-top,.lb-f,.lb-e){display:none}   /* сафари: своей таблицы лидеров пока нет */
+/* окно таблицы лидеров (кнопка с кубком) */
+.drv-board{width:300px;max-width:calc(100% - 40px);max-height:calc(100% - 40px);padding:20px 24px 22px;border:1px solid rgba(255,255,255,.16);border-radius:20px;background:rgba(8,22,36,.86);color:#fff;text-align:center;font-family:Roboto,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.drv-board::backdrop{background:rgba(4,12,20,.35)}
+.drv-board p{margin:0}.drv-board .h{font:italic 700 18px/1 Roboto,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#a9c2d8}
+.drv-board .tabs{display:flex;gap:4px;justify-content:center;margin:14px 0 6px}.drv-board .tabs+.tabs{margin-top:0}
+.drv-board .tabs button{padding:6px 12px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:none;color:#cfe0ef;font:500 13px/1.2 Roboto,sans-serif;cursor:pointer}
+.drv-board .tabs button[aria-pressed="true"]{border-color:#ffcf5a;background:#ffcf5a;color:#3a2400}
+.drv-board form{margin:0}
+@media (prefers-reduced-motion:reduce){.drv-pop,.drv-end.drv-pop{animation:none}}
+.drv-help{position:fixed;left:50%;bottom:104px;z-index:3;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:rgba(255,255,255,.88);font:15px/1.3 Roboto,sans-serif;color:#12263a;text-align:center;transition:opacity .6s}
+.drv-help.off{opacity:0;pointer-events:none}
+.drv-pad{position:fixed;bottom:16px;z-index:3;display:none;gap:12px}
+.drv-pad button{width:72px;height:72px;border:0;border-radius:50%;background:rgba(255,255,255,.8);box-shadow:0 1px 4px rgba(18,38,58,.3);font:600 26px/1 Roboto,sans-serif;color:#14416e;touch-action:none;user-select:none;-webkit-user-select:none}
+.drv-pad button.on{background:#1f64a8;color:#fff}
+.drv-l{left:16px}.drv-r{right:16px;flex-direction:column}
+@media (pointer:coarse){.drv-pad{display:flex}.drv-help{display:none}}
+.drv-fail{position:fixed;inset:0;display:grid;place-items:center;padding:20px;font:16px/1.4 Roboto,sans-serif;text-align:center}
+</style>
+</head>
+<body>
+<main id="main">
+<div class="buy-3d drv" id="boat3d" hidden data-drive>
+<div class="b3d-tools">
+<button type="button" class="drv-ic drv-gear" aria-expanded="false" aria-controls="drv-menu" aria-label="Меню" title="Меню"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+<div class="drv-menu" id="drv-menu" hidden>
+<div class="drv-modes" role="group" aria-label="Режим">
+<button type="button" class="drv-ic drv-race" aria-pressed="true" aria-label="Слалом на время" title="Слалом на время"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="13.5" r="7"/><path d="M12 13.5V10M10 3h4M12 3v3.5M18 7.5l1.5-1.5"/></svg></button>
+<button type="button" class="drv-ic drv-saf" aria-pressed="false" aria-label="Сафари: собрать пингвинов" title="Сафари"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3C9.5 3 8 5 8 8c0 1.5-2.5 4-2.5 7 0 1.2.6 1.8 1.5 1.2l1-.7C8.5 19 10 21 12 21s3.5-2 4-5.5l1 .7c.9.6 1.5 0 1.5-1.2 0-3-2.5-5.5-2.5-7 0-3-1.5-5-4-5z"/><path d="M10 11c-.6 1.2-.8 2.4-.8 3.6 0 2.4 1.2 4 2.8 4s2.8-1.6 2.8-4c0-1.2-.2-2.4-.8-3.6M12.5 7.5h2"/></svg></button>
+<button type="button" class="drv-ic drv-free" aria-pressed="false" aria-label="Свободная езда — тест-драйв без заезда" title="Свободная езда"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M3.8 10.5c2.6-.8 5.3-1.2 8.2-1.2s5.6.4 8.2 1.2M12 14v6.5M10.2 13 5 18M13.8 13 19 18"/></svg></button>
+</div>
+<button type="button" class="b3d-pov" aria-pressed="false" aria-label="Вид из кабины (C)" title="Вид из кабины (C)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 7h9A1.5 1.5 0 0 1 15 8.5v7a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 3 15.5v-7A1.5 1.5 0 0 1 4.5 7z"/><path d="M15 10.5l6-3.5v10l-6-3.5"/></svg></button>
+<button type="button" class="drv-ic drv-again" aria-label="Заново (R)" title="Заново (R)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 3.5v4h4"/></svg></button>
+<button type="button" class="drv-ic drv-line" data-keep aria-pressed="true" aria-label="Предлагаемый трек (T)" title="Предлагаемый трек (T)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6.5 19.5c0-4.5 11-3 11-7.5s-7-3.5-7-7.5"/><circle cx="6.5" cy="19.5" r="1.5"/><circle cx="10.5" cy="4.5" r="1.5"/></svg></button>
+<button type="button" class="drv-ic drv-gh" data-keep aria-pressed="true" aria-label="Призрак: свой рекорд" title="Призрак: свой рекорд"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5.5 20.5V11a6.5 6.5 0 0 1 13 0v9.5l-2.2-1.6-2.1 1.6-2.2-1.6-2.2 1.6-2.1-1.6z"/><circle cx="9.7" cy="11" r=".9"/><circle cx="14.3" cy="11" r=".9"/></svg></button>
+<button type="button" class="drv-ic drv-lv" data-keep data-l="2" aria-label="Уровень: средний" title="Уровень: средний"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect class="b1" x="4" y="14" width="4" height="6" rx="1"/><rect class="b2" x="10" y="9.5" width="4" height="10.5" rx="1"/><rect class="b3" x="16" y="5" width="4" height="15" rx="1"/></svg></button>
+<button type="button" class="drv-ic drv-lb" aria-label="Таблица лидеров" title="Таблица лидеров"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.8 3.8M16 6h2.5a2.5 2.5 0 0 1-2.8 3.8M12 13v4M9 20h6M10 17h4v3h-4z"/></svg></button>
+<button type="button" class="drv-ic drv-snd" data-keep aria-pressed="true" aria-label="Звук" title="Звук"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="w" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+<button type="button" class="drv-ic drv-fs" aria-pressed="false" aria-label="Во весь экран" title="Во весь экран" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="i" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="o" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+</div>
+</div>
+</div>
+<div class="drv-hud"><a class="drv-back" href="https://narwall.ru/" aria-label="Narwall" title="Narwall"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></a></div>
+<div class="drv-dash"><span class="drv-time"></span><span class="drv-spd"><b>0</b>км/ч</span></div>
+<div class="drv-cmp" hidden aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M12 2.5 19 20l-7-4-7 4z"/></svg><span></span></div>
+<p class="drv-msg" aria-live="polite"></p>
+<div class="drv-end" role="status" hidden><p class="h">Финиш</p><p class="big"></p><p class="sub"></p><p class="rec">Новый рекорд!</p><p class="best"></p><p class="lb-h">Таблица лидеров</p><ol class="drv-top"></ol><form class="lb-f" hidden><input name="name" maxlength="16" placeholder="Ваше имя" autocomplete="nickname" aria-label="Имя для таблицы лидеров" required><button type="submit">В таблицу</button></form><p class="lb-e" hidden></p><button type="button" class="again">Ещё раз · R</button></div>
+<dialog class="drv-board" aria-labelledby="drv-bh"><p class="h" id="drv-bh">Таблица лидеров</p><div class="tabs" role="group" aria-label="Режим"><button type="button" data-m="">Слалом</button><button type="button" data-m="saf-">Сафари</button></div><div class="tabs" role="group" aria-label="Уровень"><button type="button" data-l="easy">Лёгкий</button><button type="button" data-l="mid">Средний</button><button type="button" data-l="hard">Сложный</button></div><ol class="drv-top"></ol><form method="dialog"><button class="again">Закрыть</button></form></dialog>
+<p class="drv-help">Газ — ↑ или W, руль — ← → или A D, заново — R, трек — T, вид — C. Мышью — осмотреться.</p>
+<div class="drv-pad drv-l"><button type="button" data-k="left" aria-label="Влево">◀</button><button type="button" data-k="right" aria-label="Вправо">▶</button></div>
+<div class="drv-pad drv-r"><button type="button" data-k="gas" aria-label="Газ">▲</button></div>
+<p class="drv-fail" hidden>Браузер не показывает 3D (нет WebGL). <a href="https://narwall.ru/">narwall.ru</a></p>
+</main>
+<script src="js/board-local.js"></script>
+<script src="js/drive.js" defer></script>
+<script src="js/three.min.js" defer></script>
+<script src="js/boat-lite.js" defer></script>
+</body>
+</html>
