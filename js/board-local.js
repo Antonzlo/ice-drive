@@ -10,12 +10,12 @@
     var u = String(url);
     if (u.indexOf('/drive-board') !== 0) { return real ? real(url, opt) : Promise.reject(new Error('no fetch')); }
     if (window.ICE_BOARD && real) { return real(window.ICE_BOARD + u, opt); }   // общая таблица на сервере (server/board.js)
-    var q = new URLSearchParams(u.split('?')[1] || '');
+    var q = new URLSearchParams(u.split('?')[1] || ''), sfx = function (e) { return e && e !== 'std' ? '-' + e : ''; };   // мотор: своя таблица
     if (!opt || opt.method !== 'POST') {
-      if (q.get('g')) { var top = load(q.get('g')); return reply({ tr: top.length && top[0].tr ? top[0].tr : null }); }
-      return reply({ top: load(q.get('l')).map(function (e) { return { n: e.n, t: e.t, p: e.p, d: e.d }; }) });
+      if (q.get('g')) { var top = load(q.get('g') + sfx(q.get('e'))); return reply({ tr: top.length && top[0].tr ? top[0].tr : null }); }
+      return reply({ top: load(q.get('l') + sfx(q.get('e'))).map(function (e) { return { n: e.n, t: e.t, p: e.p, d: e.d }; }) });
     }
-    var b = JSON.parse(opt.body), l = String(b.l), list = load(l);
+    var b = JSON.parse(opt.body), l = String(b.l) + sfx(b.e), list = load(l);
     var row = { n: String(b.name).slice(0, 16), t: Math.round((b.t + b.pen) * 100) / 100, p: b.pen, d: new Date().toISOString().slice(0, 10), tr: l.indexOf('saf-') ? b.tr : null };
     list.push(row); list.sort(function (a, c) { return a.t - c.t; }); list = list.slice(0, 10);
     var rank = list.indexOf(row) + 1;

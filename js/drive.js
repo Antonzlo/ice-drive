@@ -226,6 +226,12 @@
   };
   var level = 'mid', COURSE = [];
   try { if (LEVELS[localStorage.getItem('drv-level')]) { level = localStorage.getItem('drv-level'); } } catch (e) {}
+  // моторы: каждый следующий сильнее (тяга и раскрутка винта); у каждого свои рекорды и таблица лидеров. Те же числа — в server/board.js
+  var ENG = { std: { n: 'стандарт', thrust: 2.2, spool: 2.5 }, pro: { n: 'мощный', thrust: 3.2, spool: 3 }, rk: { n: 'ракета', thrust: 4.6, spool: 3.5 } }, EORD = ['std', 'pro', 'rk'], eng = 'std';
+  try { if (ENG[localStorage.getItem('drv-eng')]) { eng = localStorage.getItem('drv-eng'); } } catch (e) {}
+  function engSet() { P.thrust = ENG[eng].thrust; P.spool = ENG[eng].spool; }
+  function es() { return eng === 'std' ? '' : '-' + eng; }   // суффикс ключей рекордов
+  engSet();
   function makeCourse() {
     var L = LEVELS[level];
     COURSE.length = 0;
@@ -509,7 +515,7 @@
     function loadBest() {
       best = 0; bestSplits = ghostData = null;
       try {
-        var key = LEVELS[level].best;
+        var key = LEVELS[level].best + es();
         best = +localStorage.getItem(key) || 0;
         bestSplits = JSON.parse(localStorage.getItem(key + '-splits') || 'null');
         ghostData = JSON.parse(localStorage.getItem(key + '-ghost') || 'null');
@@ -544,7 +550,7 @@
     // ---------- таблица лидеров (/drive-board; здесь — js/board-local.js, в этом браузере): 10 лучших на сложность; после финиша — список и, если время проходит, поле для имени ----------
     var board = {}, lastRun = null, elLb0 = elEnd && elEnd.querySelector('.drv-top'), elLbF = elEnd && elEnd.querySelector('.lb-f'), elLbE = elEnd && elEnd.querySelector('.lb-e');
     function boardLoad(lv, done) {
-      fetch('/drive-board?l=' + lv).then(function (r) { return r.json(); }).then(function (d) { if (Array.isArray(d.top)) { board[lv] = d.top; } if (done) { done(); } }).catch(function () {});
+      fetch('/drive-board?l=' + lv + '&e=' + eng).then(function (r) { return r.json(); }).then(function (d) { if (Array.isArray(d.top)) { board[lv] = d.top; } if (done) { done(); } }).catch(function () {});
     }
     function boardShow(top, me, ol) {   // me — место (1…), подсветить; ol — список (по умолчанию на финишной плашке)
       var elLb = ol || elLb0;
@@ -572,7 +578,7 @@
         if (!nm || !run) { return; }
         try { localStorage.setItem('drv-name', nm); } catch (e9) {}
         btn.disabled = true; elLbE.hidden = true;
-        fetch('/drive-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ l: run.l, name: nm, t: run.t, pen: run.pen, tr: run.tr, in: run.in }) })
+        fetch('/drive-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ l: run.l, name: nm, t: run.t, pen: run.pen, tr: run.tr, in: run.in, e: eng }) })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (x) {
             btn.disabled = false;
@@ -807,13 +813,31 @@
         lvlBtn.blur();   // пробел — тормоз, а не повторное нажатие
       });
     }
+    // мотор — пункт меню по кругу: стандарт → мощный → ракета; заезд заново, таблицы и рекорды — этого мотора
+    var engBtn = document.querySelector('.drv-eng');
+    function engShow() {
+      if (!engBtn) { return; }
+      engBtn.setAttribute('data-e', String(EORD.indexOf(eng) + 1));
+      engBtn.setAttribute('aria-label', 'Мотор: ' + ENG[eng].n); engBtn.title = 'Мотор: ' + ENG[eng].n;
+    }
+    engShow();
+    if (engBtn) {
+      engBtn.addEventListener('click', function () {
+        eng = EORD[(EORD.indexOf(eng) + 1) % EORD.length];
+        try { localStorage.setItem('drv-eng', eng); } catch (e15) {}
+        engSet(); board = {}; topGhost = {}; loadBest(); restart(); engShow();
+        if (!saf) { boardLoad(level); topLoad(level); }
+        msg('Мотор: ' + ENG[eng].n + (best ? ', лучшее время ' + fmt(best) : ''));
+        engBtn.blur();
+      });
+    }
     var againBtn = document.querySelector('.drv-again');
     if (againBtn) { againBtn.addEventListener('click', function () { restart(); againBtn.blur(); }); }   // blur — чтобы пробел (тормоз) не нажимал кнопку
     // призрак: свой рекорд (бирюзовый) или лидер таблицы (янтарный, с сервера) — пункт меню по кругу: свой → лидер → выкл
     var ghMode = 'me', ghBtn = document.querySelector('.drv-gh'), topGhost = {}, GHN = { me: 'Призрак: свой рекорд', top: 'Призрак: лидер', off: 'Призрак: выкл' };
     try { if (GHN[localStorage.getItem('drv-ghost')]) { ghMode = localStorage.getItem('drv-ghost'); } } catch (e14) {}
     function topLoad(lv) {
-      fetch('/drive-board?g=' + lv).then(function (r) { return r.json(); }).then(function (d) { topGhost[lv] = Array.isArray(d.tr) && d.tr.length > 1 ? d.tr : null; }).catch(function () {});
+      fetch('/drive-board?g=' + lv + '&e=' + eng).then(function (r) { return r.json(); }).then(function (d) { topGhost[lv] = Array.isArray(d.tr) && d.tr.length > 1 ? d.tr : null; }).catch(function () {});
     }
     function ghShow() {
       if (!ghBtn) { return; }
@@ -1070,7 +1094,7 @@
           p.dir = Math.atan2(p.z - ez, ex - p.x) + (Math.random() - 0.5) * 0.8;   // лицом к лодке
         });
       }
-      var key = 'drv-saf-' + level, old = 0; try { old = +localStorage.getItem(key) || 0; } catch (e11) {}
+      var key = 'drv-saf-' + level + es(), old = 0; try { old = +localStorage.getItem(key) || 0; } catch (e11) {}
       var rec = win && (!old || sf.t < old);
       if (rec) { try { localStorage.setItem(key, String(sf.t)); } catch (e12) {} }
       if (elTime) { elTime.classList.remove('run'); }
@@ -1450,7 +1474,7 @@
           if (rec) {
             best = tot; bestSplits = race.splits; ghostData = race.rec.concat([[r2(race.t), r2(s.x), r2(s.z), Math.round(s.psi * 1000) / 1000]]);
             try {
-              var key = LEVELS[level].best;
+              var key = LEVELS[level].best + es();
               localStorage.setItem(key, String(tot)); localStorage.setItem(key + '-splits', JSON.stringify(bestSplits)); localStorage.setItem(key + '-ghost', JSON.stringify(ghostData));
             } catch (e2) {}   // нет места — рекорд на эту сессию
           }

@@ -11,11 +11,14 @@
 // Env: PORT (8080), DATA (./data/board.json), ORIGIN (allowed CORS origins, comma-separated).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
-const { world, run } = require('./sim.js');
+const { world, run, P } = require('./sim.js');
 
 const PORT = +process.env.PORT || 8080, DATA = process.env.DATA || path.join(__dirname, 'data', 'board.json');
 const ORIGINS = (process.env.ORIGIN || 'https://zlobinanton.ovh,http://zlobinanton.ovh').split(',');
 const SLALOM = ['easy', 'mid', 'hard'], BOARDS = SLALOM.concat(SLALOM.map(l => 'saf-' + l)), TOP = 10;
+// engines: same numbers as ENG in js/drive.js. Board key: <board> for std, <board>-<engine> otherwise
+const ENG = { std: { thrust: 2.2, spool: 2.5 }, pro: { thrust: 3.2, spool: 3 }, rk: { thrust: 4.6, spool: 3.5 } };
+const key = (l, e) => BOARDS.includes(l) && Object.hasOwn(ENG, e || 'std') ? l + (e && e !== 'std' ? '-' + e : '') : null;
 const W = Object.fromEntries(SLALOM.map(l => [l, world(l)]));
 const MAX_STEPS = 300 * 120, MAX_BODY = 512 * 1024;
 const r2 = v => Math.round(v * 100) / 100;
@@ -29,7 +32,7 @@ function save() {
 }
 
 // replay key presses; null if the input is malformed or the run does not finish
-function replay(level, inp) {
+function replay(level, inp, e) {
   if (!Array.isArray(inp) || !inp.length || inp.length > 20000) return null;
   let prev = -1;
   for (const e of inp) {
@@ -37,10 +40,13 @@ function replay(level, inp) {
     prev = e[0];
   }
   let i = 0, n = 0, m = 0;
+  const p0 = { thrust: P.thrust, spool: P.spool };
+  Object.assign(P, ENG[e || 'std']);
   const r = run(level, o => {
     while (i < inp.length && inp[i][0] <= n) m = inp[i++][1];
     o.keys.gas = !!(m & 1); o.keys.left = !!(m & 2); o.keys.right = !!(m & 4); n++;
   }, { world: W[level], tMax: MAX_STEPS / 120 + 3, trace: true });
+  Object.assign(P, p0);
   if (!r.ok) return null;
   const tr = [[0, 0, 0, 0]].concat(r.trace.map(q => [r2(q[0]), r2(q[1]), r2(q[2]), Math.round(q[3] * 1000) / 1000]));
   return { t: r.t, pen: r.pen, tr };
@@ -55,12 +61,12 @@ function limited(ip) {
 }
 
 function submit(b, ip) {
-  const l = String(b.l), name = String(b.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16);
-  if (!BOARDS.includes(l) || !name) return [400, { error: 'Плохой запрос' }];
+  const l = String(b.l), k = key(l, b.e && String(b.e)), name = String(b.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 16);
+  if (!k || !name) return [400, { error: 'Плохой запрос' }];
   if (limited(ip)) return [429, { error: 'Не так часто' }];
   let row;
   if (SLALOM.includes(l)) {
-    const r = replay(l, b.in);
+    const r = replay(l, b.in, b.e);
     if (!r) return [422, { error: 'Заезд не сходится' }];
     row = { n: name, t: r2(r.t + r.pen), p: r.pen, tr: r.tr };
   } else {
@@ -69,9 +75,9 @@ function submit(b, ip) {
     row = { n: name, t: r2(t), p: 0 };
   }
   row.d = new Date().toISOString().slice(0, 10);
-  let list = (board[l] || []).concat([row]).sort((a, c) => a.t - c.t).slice(0, TOP);
+  let list = (board[k] || []).concat([row]).sort((a, c) => a.t - c.t).slice(0, TOP);
   list.forEach((e, k) => { if (k) delete e.tr; });   // ghost only for the leader
-  board[l] = list; save();
+  board[k] = list; save();
   return [200, { top: list.map(({ n, t, p, d }) => ({ n, t, p, d })), rank: list.indexOf(row) + 1 }];
 }
 
@@ -84,8 +90,10 @@ const server = http.createServer((req, res) => {
   if (u.pathname !== '/drive-board') return send(404, { error: 'not found' });
   if (req.method === 'OPTIONS') return send(204, {});
   if (req.method === 'GET') {
-    if (u.searchParams.get('g')) { const top = board[u.searchParams.get('g')] || []; return send(200, { tr: top[0] && top[0].tr || null }); }
-    return send(200, { top: (board[u.searchParams.get('l')] || []).map(({ n, t, p, d }) => ({ n, t, p, d })) });
+    const q = u.searchParams, k = key(q.get('g') || q.get('l'), q.get('e'));
+    if (!k) return send(400, { error: 'board' });
+    if (q.get('g')) { const top = board[k] || []; return send(200, { tr: top[0] && top[0].tr || null }); }
+    return send(200, { top: (board[k] || []).map(({ n, t, p, d }) => ({ n, t, p, d })) });
   }
   if (req.method !== 'POST') return send(405, { error: 'method' });
   let body = '', size = 0;
