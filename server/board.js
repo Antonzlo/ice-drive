@@ -8,13 +8,13 @@
 // of the game physics (sim.js) and takes time, penalties and ghost from that. A forged time cannot pass; a bot that
 // presses keys can (it is a real run).
 // ponytail: safari is not replayed yet (animals use Math.random per render frame): its time is taken as sent, in range.
-// Env: PORT (8080), DATA (./data/board.json), ORIGIN (CORS origin, https://zlobinanton.ovh).
+// Env: PORT (8080), DATA (./data/board.json), ORIGIN (allowed CORS origins, comma-separated).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { world, run } = require('./sim.js');
 
 const PORT = +process.env.PORT || 8080, DATA = process.env.DATA || path.join(__dirname, 'data', 'board.json');
-const ORIGIN = process.env.ORIGIN || 'https://zlobinanton.ovh';
+const ORIGINS = (process.env.ORIGIN || 'https://zlobinanton.ovh,http://zlobinanton.ovh').split(',');
 const SLALOM = ['easy', 'mid', 'hard'], BOARDS = SLALOM.concat(SLALOM.map(l => 'saf-' + l)), TOP = 10;
 const W = Object.fromEntries(SLALOM.map(l => [l, world(l)]));
 const MAX_STEPS = 300 * 120, MAX_BODY = 512 * 1024;
@@ -77,7 +77,7 @@ function submit(b, ip) {
 
 const server = http.createServer((req, res) => {
   const send = (code, obj) => {
-    res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' });
+    res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': ORIGINS.includes(req.headers.origin) ? req.headers.origin : ORIGINS[0], 'Access-Control-Allow-Headers': 'Content-Type', 'Vary': 'Origin' });
     res.end(JSON.stringify(obj));
   };
   const u = new URL(req.url, 'http://x');
