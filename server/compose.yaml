@@ -1,0 +1,21 @@
+services:
+  ice-board:
+    build: .
+    container_name: ice-board
+    restart: unless-stopped
+    environment:
+      ORIGIN: https://antonzlo.github.io
+    volumes:
+      - ice-board-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    networks: [web_network]
+
+volumes:
+  ice-board-data:
+
+networks:
+  web_network:
+    external: true
