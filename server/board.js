@@ -93,7 +93,7 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     if (size > MAX_BODY) return;
     let b; try { b = JSON.parse(body); } catch (e) { return send(400, { error: 'json' }); }
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+    const ip = String(req.headers['x-real-ip'] || req.socket.remoteAddress);   // set by the proxy (NPM); X-Forwarded-For carries what the client sent
     const [code, obj] = submit(b, ip);
     send(code, obj);
   });
