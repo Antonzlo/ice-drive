@@ -572,7 +572,7 @@
         if (!nm || !run) { return; }
         try { localStorage.setItem('drv-name', nm); } catch (e9) {}
         btn.disabled = true; elLbE.hidden = true;
-        fetch('/drive-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ l: run.l, name: nm, t: run.t, pen: run.pen, tr: run.tr }) })
+        fetch('/drive-board', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ l: run.l, name: nm, t: run.t, pen: run.pen, tr: run.tr, in: run.in }) })
           .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
           .then(function (x) {
             btn.disabled = false;
@@ -762,7 +762,7 @@
     hello();
     function restart() {
       s.x = s.z = s.psi = s.vx = s.vz = s.r = s.thr = s.steer = s.px = s.pz = s.ppsi = 0; s.plane = 0; s.lag = 0; h.turn.rotation.y = Math.PI / 2;
-      race = { st: 'ready', t: 0, k: 0, next: 0, pen: 0, hold: free || saf ? 0 : 3, cd: !free && !saf, wait: false, splits: [], rec: [], gi: 0 }; makeGates(); safReset(); shownT = '';   // hold — отсчёт 3-2-1, лодка стоит
+      race = { st: 'ready', t: 0, k: 0, next: 0, pen: 0, hold: free || saf ? 0 : 3, cd: !free && !saf, wait: false, splits: [], rec: [], gi: 0, n: 0, in: [], lm: -1 }; makeGates(); safReset(); shownT = '';   // hold — отсчёт 3-2-1, лодка стоит
       if (elTime) { elTime.textContent = ''; elTime.classList.remove('run'); }
       if (elEnd) { elEnd.hidden = true; }
       hello(); if (!free && !saf) { msg('3', 'cd'); }
@@ -1424,7 +1424,10 @@
     else if (!free) { race.wait = true; msg('Газ — старт'); }   // слалом после загрузки: отсчёт — по первому газу (иначе время не шло бы)
     function raceTick(dt, x0, z0, fx, fz) {   // логика заезда — каждый шаг физики: отсчёт, время (шаги × dt), запись, ворота, вешки ворот
       if (free || saf) { return; }
-      if (race.wait) { if (keys.gas) { race.wait = false; race.hold = 3; race.cd = true; msg('3', 'cd'); } return; }
+      if (race.wait) {   // отсчёт стартует с того же состояния, что и после R: газ и руль в нуле (иначе сервер не повторит заезд)
+        if (keys.gas) { race.wait = false; race.hold = 3; race.cd = true; race.n = 0; race.in = []; race.lm = -1; s.thr = s.steer = 0; msg('3', 'cd'); }
+        return;
+      }
       if (race.hold > 0) {   // отсчёт: 3, 2, 1 — и вперёд
         var was = Math.ceil(race.hold); race.hold -= dt; var now = Math.ceil(race.hold);
         if (race.hold <= 0) {   // время — с «Вперёд!», с места: разгон до старта у всех одинаковый (иначе — развернуться и влететь в створ на полной)
@@ -1451,7 +1454,7 @@
               localStorage.setItem(key, String(tot)); localStorage.setItem(key + '-splits', JSON.stringify(bestSplits)); localStorage.setItem(key + '-ghost', JSON.stringify(ghostData));
             } catch (e2) {}   // нет места — рекорд на эту сессию
           }
-          lastRun = { l: level, t: race.t, pen: race.pen, tr: race.rec.concat([[r2(race.t), r2(s.x), r2(s.z), Math.round(s.psi * 1000) / 1000]]) };
+          lastRun = { l: level, t: race.t, pen: race.pen, in: race.in, tr: race.rec.concat([[r2(race.t), r2(s.x), r2(s.z), Math.round(s.psi * 1000) / 1000]]) };
           var top = board[level] || [];   // праздник — за хороший результат: свой рекорд или в тройке таблицы лидеров
           if (rec || (top.length && tot < top[Math.min(2, top.length - 1)].t)) { partyFinish(); }
           msg(''); endCard(tot, race.pen, rec, old); boardEnd(tot); if (elTime) { elTime.classList.remove('run'); }
@@ -1502,6 +1505,11 @@
     function phys(dt) {   // один шаг физики (H): управление, среда, силы, курс, движение, торосы, вешки, заезд
       if (window.__aeroHook) { window.__aeroHook({ s: s, race: race, gates: gates, keys: keys, level: level, rocks: typeof rocks !== 'undefined' ? rocks : null, sf: typeof sf !== 'undefined' ? sf : null, h: typeof h !== 'undefined' ? h : null, T: typeof T !== 'undefined' ? T : null }); }   // автопилот (js/autopilot.js) видит состояние и ставит те же флаги клавиш
       var tg = keys.gas ? 1 : 0, st = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      if (!free && !saf && (race.hold > 0 || race.st === 'run')) {   // слалом: нажатия по шагам с начала отсчёта (шаг, газ|лево<<1|право<<2) — сервер по ним сам пересчитает время
+        var km = tg | (keys.left ? 2 : 0) | (keys.right ? 4 : 0);
+        if (km !== race.lm) { race.in.push([race.n, km]); race.lm = km; }
+        race.n++;
+      }
       if (race.st === 'done' || (sf && sf.ko >= 0)) { tg = 0; st = 0; }   // финиш или переворот: управление отпущено
       s.thr += (tg - s.thr) * Math.min(1, dt * P.spool);
       s.steer += (st - s.steer) * Math.min(1, dt * 2.5);   // рули перекладываются не мгновенно (~0,8 с до полной)

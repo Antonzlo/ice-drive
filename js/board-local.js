@@ -1,6 +1,6 @@
-/* Таблица лидеров без сервера: drive.js обращается к /drive-board — отвечаем из localStorage этого браузера.
- * Топ-10 на каждую таблицу (слалом: easy, mid, hard; сафари: saf-easy…), призрак — запись заезда лидера слалома.
- * Проверки заезда нет: таблица своя, в своём браузере. */
+/* Таблица лидеров: drive.js обращается к /drive-board. Если задан window.ICE_BOARD (адрес сервера, server/board.js),
+ * запрос уходит туда; иначе отвечаем из localStorage этого браузера: топ-10 на таблицу (слалом: easy, mid, hard;
+ * сафари: saf-easy…), призрак у лидера слалома, без проверки заезда. */
 (function () {
   var real = window.fetch ? window.fetch.bind(window) : null;
   function load(k) { try { return JSON.parse(localStorage.getItem('ice-board-' + k)) || []; } catch (e) { return []; } }
@@ -9,6 +9,7 @@
   window.fetch = function (url, opt) {
     var u = String(url);
     if (u.indexOf('/drive-board') !== 0) { return real ? real(url, opt) : Promise.reject(new Error('no fetch')); }
+    if (window.ICE_BOARD && real) { return real(window.ICE_BOARD + u, opt); }   // общая таблица на сервере (server/board.js)
     var q = new URLSearchParams(u.split('?')[1] || '');
     if (!opt || opt.method !== 'POST') {
       if (q.get('g')) { var top = load(q.get('g')); return reply({ tr: top.length && top[0].tr ? top[0].tr : null }); }
