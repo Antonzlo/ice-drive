@@ -4,7 +4,7 @@ services:
     container_name: ice-board
     restart: unless-stopped
     environment:
-      ORIGIN: https://antonzlo.github.io
+      ORIGIN: https://zlobinanton.ovh
     volumes:
       - ice-board-data:/data
     read_only: true

@@ -8,13 +8,13 @@
 // of the game physics (sim.js) and takes time, penalties and ghost from that. A forged time cannot pass; a bot that
 // presses keys can (it is a real run).
 // ponytail: safari is not replayed yet (animals use Math.random per render frame): its time is taken as sent, in range.
-// Env: PORT (8080), DATA (./data/board.json), ORIGIN (CORS origin, https://antonzlo.github.io).
+// Env: PORT (8080), DATA (./data/board.json), ORIGIN (CORS origin, https://zlobinanton.ovh).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path');
 const { world, run } = require('./sim.js');
 
 const PORT = +process.env.PORT || 8080, DATA = process.env.DATA || path.join(__dirname, 'data', 'board.json');
-const ORIGIN = process.env.ORIGIN || 'https://antonzlo.github.io';
+const ORIGIN = process.env.ORIGIN || 'https://zlobinanton.ovh';
 const SLALOM = ['easy', 'mid', 'hard'], BOARDS = SLALOM.concat(SLALOM.map(l => 'saf-' + l)), TOP = 10;
 const W = Object.fromEntries(SLALOM.map(l => [l, world(l)]));
 const MAX_STEPS = 300 * 120, MAX_BODY = 512 * 1024;
